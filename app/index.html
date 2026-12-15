@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sweep or Sleep — call the sweep, or sleep on it</title>
+<meta name="description" content="90 seconds. One liquidity level. Flip gasless on a MagicBlock Ephemeral Rollup. Survive the VRF shock.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22 L12 22 L16 8 L20 26 L24 14 L28 14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <div>
+      <h1>SWEEP OR SLEEP</h1>
+      <p class="tagline">Call the sweep. Or sleep on it.</p>
+    </div>
+  </div>
+  <div class="round-pill" id="round-pill" aria-live="polite">
+    <span class="dot" id="live-dot"></span>
+    <span id="round-label">Connecting…</span>
+    <span class="countdown mono" id="countdown">--</span>
+  </div>
+</header>
+
+<p class="sub">90 seconds. One liquidity level. Flip gasless. Survive the shock.</p>
+
+<div id="banners" aria-live="polite"></div>
+
+<main class="layout">
+  <section class="panel chart-panel" aria-label="Live price and your call">
+    <div class="price-row">
+      <div>
+        <div class="price-label">SOL / USD <span id="feed-state" class="feed-state">connecting to feed…</span></div>
+        <div class="price mono" id="price">—</div>
+      </div>
+      <div class="level-box">
+        <div class="price-label">Liquidity level</div>
+        <div class="level-price mono" id="level-price">—</div>
+        <div class="distance mono" id="distance"></div>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="chart" aria-label="Price chart with the liquidity level" role="img"></canvas>
+    </div>
+
+    <p class="explain">SWEEP = price pokes through the level and snaps back. BREAKOUT = price breaks through and keeps going.</p>
+
+    <div class="call-buttons">
+      <button type="button" id="btn-sweep" class="call-btn sweep" disabled aria-pressed="false" aria-label="SWEEP - it reverses">
+        <span class="call-name">SWEEP</span>
+        <span class="call-sub">it reverses</span>
+      </button>
+      <button type="button" id="btn-breakout" class="call-btn breakout" disabled aria-pressed="false" aria-label="BREAKOUT - it runs">
+        <span class="call-name">BREAKOUT</span>
+        <span class="call-sub">it runs</span>
+      </button>
+    </div>
+    <p class="call-status" id="call-status" aria-live="polite">Loading the round…</p>
+    <p class="formula mono">Score: correct = 1000 + held seconds on the correct side ×10 + timing bonus 300 (first correct call before the level is touched) / 100 (after) − 15 per flip. NoTouch: SWEEP wins a 400 base. A Double Timing shock doubles the timing bonus.</p>
+
+    <div class="result" id="result" hidden>
+      <div class="result-headline" id="result-headline"></div>
+      <div class="result-meta" id="result-meta"></div>
+      <div class="trader-card" id="trader-card" hidden>
+        <span class="trader-label">Your trader card</span>
+        <span class="trader-name" id="trader-name"></span>
+        <span class="trader-line" id="trader-line"></span>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="panel" aria-label="Leaderboard">
+      <div class="tabs" role="tablist" aria-label="Leaderboard tabs">
+        <button type="button" role="tab" id="tab-round" aria-selected="true" class="tab active">This round</button>
+        <button type="button" role="tab" id="tab-season" aria-selected="false" class="tab">Season</button>
+      </div>
+      <div id="board-round">
+        <ol class="board" id="board-list"></ol>
+        <p class="board-note" id="board-note">Waiting for the round state…</p>
+      </div>
+      <div id="board-season" hidden>
+        <ol class="board" id="season-list"></ol>
+        <p class="board-note" id="season-note">Season totals are committed to the Solana base layer after every round.</p>
+      </div>
+    </section>
+
+    <section class="panel proof" aria-label="On-chain proof">
+      <h2>Proof, not promises</h2>
+      <p class="proof-sub">Proof, not promises - every step below is a devnet transaction.</p>
+      <ul class="proof-list" id="proof-list"></ul>
+    </section>
+  </aside>
+</main>
+
+<section class="below">
+  <div class="panel">
+    <h2>How a round works</h2>
+    <ol class="steps">
+      <li><strong>A level is set.</strong> Every 100 seconds a new round opens with one liquidity level near the live SOL price. The round account is delegated to a MagicBlock Ephemeral Rollup, so play happens at rollup speed.</li>
+      <li><strong>You make the call.</strong> SWEEP if the level holds and price snaps back, BREAKOUT if it breaks and runs. Joining and flipping are gasless — a devnet sponsor pays, your burner key signs silently, no popup ever.</li>
+      <li><strong>The shock lands.</strong> Mid-round, MagicBlock VRF picks a shock — Level Shift, Fakeout Window, or Double Timing. Nobody, including us, can choose or predict it. Three bots keep the room honest if it is empty.</li>
+      <li><strong>Settlement commits home.</strong> At 90 seconds the outcome is scored on timing and conviction, then the round is committed and undelegated back to the Solana base layer, where the season leaderboard lives.</li>
+    </ol>
+  </div>
+  <div class="panel">
+    <h2>MagicBlock features used</h2>
+    <ul class="features">
+      <li><strong>Ephemeral Rollup delegation</strong> — the round PDA is delegated to the ER validator; joins, flips, bot moves and price touches execute there with sub-second confirmation.</li>
+      <li><strong>VRF shock</strong> — randomness is requested on-chain from the MagicBlock VRF queue and delivered by callback; the locked randomness is shown in the shock banner.</li>
+      <li><strong>Commit / undelegate</strong> — final state is committed back to devnet base layer and the season leaderboard is finalized there, publicly auditable.</li>
+      <li><strong>Burner zero-popup play</strong> — a local burner keypair plus a fee sponsor means a judge goes from link to playing in one click, with no wallet, login, or faucet.</li>
+    </ul>
+    <p class="repo-line">Source: <a href="https://github.com/CheynaX/sweep-or-sleep" data-repo-link>github.com/CheynaX/sweep-or-sleep</a> · Program and transaction links are in the proof strip above.</p>
+  </div>
+</section>
+
+<footer>
+  <p>Built by BosBa0 for Solana Blitz v11 - Play the Market - devnet, points not money</p>
+</footer>
+
+<script>
+  // If the module (or its CDN imports) never boots, say so honestly instead
+  // of leaving a dead page.
+  window.__sosBootTimer = setTimeout(function () {
+    if (!window.__sosBooted) {
+      var b = document.getElementById('banners');
+      if (b) b.innerHTML = '<div class="banner banner-error">Could not load the Solana libraries from the CDN. Check your connection and reload.</div>';
+      var s = document.getElementById('call-status');
+      if (s) s.textContent = 'Libraries failed to load — reload to retry.';
+    }
+  }, 12000);
+</script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
