@@ -157,6 +157,8 @@ pub mod sweep_or_sleep {
         seat_bot(round, KIND_BOT_MOMENTUM, 0xB2, CALL_NONE, now);
         seat_bot(round, KIND_BOT_DIAMOND, 0xB3, CALL_SWEEP, now);
 
+        let round_key = round.key();
+        let level_price = round.level_price;
         // Request the shock now; the callback lands as its own ER tx
         // long before the halfway reveal. Queue MUST be the ephemeral
         // queue — the base-layer queue never calls back inside an ER.
@@ -169,7 +171,7 @@ pub mod sweep_or_sleep {
             callback_discriminator: instruction::CallbackShock::DISCRIMINATOR.to_vec(),
             caller_seed,
             accounts_metas: Some(vec![SerializableAccountMeta {
-                pubkey: round.key(),
+                pubkey: round_key,
                 is_signer: false,
                 is_writable: true,
             }]),
@@ -179,7 +181,7 @@ pub mod sweep_or_sleep {
         let ix = create_request_randomness_ix_const(params, PROGRAM_IDENTITY);
         ctx.accounts
             .invoke_signed_vrf(&ctx.accounts.payer.to_account_info(), &ix)?;
-        msg!("round {} live, level {}, VRF shock requested", round_id, round.level_price);
+        msg!("round {} live, level {}, VRF shock requested", round_id, level_price);
         Ok(())
     }
 
@@ -738,7 +740,7 @@ impl Leaderboard {
 pub struct InitializeArena<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
-    #[account(init, payer = authority, space = Arena::SPACE, seeds = [b"arena"], bump)]
+    #[account(init, payer = authority, space = Arena::SPACE, seeds = [b"arena".as_ref()], bump)]
     pub arena: Account<'info, Arena>,
     pub system_program: Program<'info, System>,
 }
@@ -748,13 +750,13 @@ pub struct InitializeArena<'info> {
 pub struct CreateRound<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
-    #[account(seeds = [b"arena"], bump = arena.bump)]
+    #[account(seeds = [b"arena".as_ref()], bump = arena.bump)]
     pub arena: Account<'info, Arena>,
     #[account(
         init_if_needed,
         payer = payer,
         space = Round::SPACE,
-        seeds = [b"round", &round_id.to_le_bytes()],
+        seeds = [b"round".as_ref(), round_id.to_le_bytes().as_ref()],
         bump
     )]
     pub round: Account<'info, Round>,
@@ -767,7 +769,7 @@ pub struct CreateRound<'info> {
 pub struct DelegateRound<'info> {
     pub payer: Signer<'info>,
     /// CHECK: round PDA being delegated; seeds pin the address.
-    #[account(mut, del, seeds = [b"round", &round_id.to_le_bytes()], bump)]
+    #[account(mut, del, seeds = [b"round".as_ref(), round_id.to_le_bytes().as_ref()], bump)]
     pub round: UncheckedAccount<'info>,
 }
 
@@ -777,7 +779,7 @@ pub struct DelegateRound<'info> {
 pub struct StartRound<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
-    #[account(mut, seeds = [b"round", &round_id.to_le_bytes()], bump = round.bump)]
+    #[account(mut, seeds = [b"round".as_ref(), round_id.to_le_bytes().as_ref()], bump = round.bump)]
     pub round: Account<'info, Round>,
     /// CHECK: validated against pinned feed key + oracle owner in code.
     pub price_feed: UncheckedAccount<'info>,
@@ -791,7 +793,7 @@ pub struct StartRound<'info> {
 pub struct PlayerAction<'info> {
     pub payer: Signer<'info>,
     pub player: Signer<'info>,
-    #[account(mut, seeds = [b"round", &round_id.to_le_bytes()], bump = round.bump)]
+    #[account(mut, seeds = [b"round".as_ref(), round_id.to_le_bytes().as_ref()], bump = round.bump)]
     pub round: Account<'info, Round>,
     /// CHECK: validated in code.
     pub price_feed: UncheckedAccount<'info>,
@@ -801,7 +803,7 @@ pub struct PlayerAction<'info> {
 #[instruction(round_id: u64)]
 pub struct TouchPrice<'info> {
     pub payer: Signer<'info>,
-    #[account(mut, seeds = [b"round", &round_id.to_le_bytes()], bump = round.bump)]
+    #[account(mut, seeds = [b"round".as_ref(), round_id.to_le_bytes().as_ref()], bump = round.bump)]
     pub round: Account<'info, Round>,
     /// CHECK: validated in code.
     pub price_feed: UncheckedAccount<'info>,
@@ -820,7 +822,7 @@ pub struct CallbackShock<'info> {
 pub struct CommitRound<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
-    #[account(mut, seeds = [b"round", &round_id.to_le_bytes()], bump = round.bump)]
+    #[account(mut, seeds = [b"round".as_ref(), round_id.to_le_bytes().as_ref()], bump = round.bump)]
     pub round: Account<'info, Round>,
 }
 
@@ -829,15 +831,15 @@ pub struct CommitRound<'info> {
 pub struct FinalizeRound<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
-    #[account(seeds = [b"arena"], bump = arena.bump)]
+    #[account(seeds = [b"arena".as_ref()], bump = arena.bump)]
     pub arena: Account<'info, Arena>,
-    #[account(mut, seeds = [b"round", &round_id.to_le_bytes()], bump = round.bump)]
+    #[account(mut, seeds = [b"round".as_ref(), round_id.to_le_bytes().as_ref()], bump = round.bump)]
     pub round: Account<'info, Round>,
     #[account(
         init_if_needed,
         payer = payer,
         space = Leaderboard::SPACE,
-        seeds = [b"leaderboard", &SEASON.to_le_bytes()],
+        seeds = [b"leaderboard".as_ref(), SEASON.to_le_bytes().as_ref()],
         bump
     )]
     pub leaderboard: Account<'info, Leaderboard>,
