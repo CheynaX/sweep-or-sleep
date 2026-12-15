@@ -1,0 +1,116 @@
+name: build-deploy-e2e
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy to devnet + run full-round E2E (needs repo secrets)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust 1.89.0
+        run: |
+          rustup toolchain install 1.89.0 --profile minimal
+          rustup default 1.89.0
+          rustc --version
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ hashFiles('**/Cargo.lock', 'programs/**/Cargo.toml') }}
+          restore-keys: cargo-
+
+      - name: Install Solana 3.1.9
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v3.1.9/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+
+      - name: Install Anchor 1.0.2 (prebuilt, fallback source)
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          if curl -sSfL -o /tmp/anchor \
+            https://github.com/otter-sec/anchor/releases/download/v1.0.2/anchor-1.0.2-x86_64-unknown-linux-gnu; then
+            install -m 755 /tmp/anchor "$HOME/.local/bin/anchor"
+          else
+            cargo install --git https://github.com/otter-sec/anchor --tag v1.0.2 anchor-cli --locked
+            cp "$HOME/.cargo/bin/anchor" "$HOME/.local/bin/anchor"
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/anchor" --version
+
+      - name: Unit tests (host)
+        run: cargo test -p sweep-or-sleep --lib
+
+      - name: Anchor build
+        run: |
+          mkdir -p target/deploy
+          if [ -n "${{ secrets.PROGRAM_KEYPAIR }}" ]; then
+            printf '%s' "${{ secrets.PROGRAM_KEYPAIR }}" > target/deploy/sweep_or_sleep-keypair.json
+          fi
+          anchor build
+          ls -la target/deploy target/idl
+
+      - name: Publish IDL into app/ (demo loads it at runtime)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cp target/idl/sweep_or_sleep.json app/idl.json
+          if ! git diff --quiet -- app/idl.json; then
+            git config user.name "BosBa0 CI"
+            git config user.email "actions@users.noreply.github.com"
+            git add app/idl.json
+            git commit -m "ci: publish generated IDL [skip ci]"
+            git push
+          fi
+
+      - name: Deploy to devnet
+        if: ${{ inputs.deploy }}
+        env:
+          DEPLOY_KEYPAIR: ${{ secrets.DEPLOY_KEYPAIR }}
+        run: |
+          if [ -z "$DEPLOY_KEYPAIR" ]; then
+            echo "::error::DEPLOY_KEYPAIR secret not set"; exit 1
+          fi
+          printf '%s' "$DEPLOY_KEYPAIR" > /tmp/deploy-wallet.json
+          solana config set --url https://api.devnet.solana.com --keypair /tmp/deploy-wallet.json
+          solana balance
+          anchor deploy --provider.cluster devnet --provider.wallet /tmp/deploy-wallet.json
+          solana program show HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e
+
+      - name: Fund demo sponsor (devnet, small)
+        if: ${{ inputs.deploy }}
+        run: |
+          # Sponsor pubkey is public by design (see app/config.js).
+          solana transfer AVF6EMho6jNchg5imNq8SL5Ex1R51StjCnRjRqP2m1yU 0.5 \
+            --keypair /tmp/deploy-wallet.json --url https://api.devnet.solana.com \
+            --allow-unfunded-recipient || true
+          solana balance AVF6EMho6jNchg5imNq8SL5Ex1R51StjCnRjRqP2m1yU --url https://api.devnet.solana.com
+
+      - name: Full-round E2E on devnet + ER
+        if: ${{ inputs.deploy }}
+        run: |
+          npm install --no-audit --no-fund
+          WALLET_PATH=/tmp/deploy-wallet.json node scripts/e2e.mjs
+          cat proof.json
+
+      - name: Upload proof
+        if: ${{ inputs.deploy }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: proof
+          path: proof.json
