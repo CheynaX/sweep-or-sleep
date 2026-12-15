@@ -96,17 +96,23 @@ jobs:
           echo "deploy wallet: $(solana-keygen pubkey /tmp/deploy-wallet.json)"
           BAL=$(solana balance --url https://api.devnet.solana.com | awk '{print $1}')
           echo "balance before airdrop: $BAL SOL"
-          if [ "$(echo "$BAL < 2" | bc)" = "1" ]; then
-            for RPC in https://api.devnet.solana.com https://rpc.magicblock.app/devnet https://solana-devnet-rpc.publicnode.com; do
-              for i in 1 2; do
-                echo "airdrop attempt $i via $RPC"
-                solana airdrop 1 --url "$RPC" && break 2 || sleep 15
-              done
+          # Program deploy rent for a ~460KB .so is ~3.2 SOL; accumulate
+          # 1-SOL airdrops (magicblock RPC works, api.devnet rate-limits)
+          # until the wallet can actually deploy + run the E2E round.
+          for i in $(seq 1 12); do
+            BAL=$(solana balance --url https://api.devnet.solana.com | awk '{print $1}')
+            echo "airdrop loop $i balance $BAL SOL"
+            if [ "$(echo "$BAL >= 4" | bc)" = "1" ]; then break; fi
+            for RPC in https://rpc.magicblock.app/devnet https://api.devnet.solana.com https://solana-devnet-rpc.publicnode.com; do
+              echo "airdrop attempt via $RPC"
+              if solana airdrop 1 --url "$RPC"; then break; fi
+              sleep 10
             done
-          fi
+            sleep 5
+          done
           BAL=$(solana balance --url https://api.devnet.solana.com | awk '{print $1}')
           echo "balance after airdrop: $BAL SOL"
-          if [ "$(echo "$BAL < 1.5" | bc)" = "1" ]; then
+          if [ "$(echo "$BAL < 3.5" | bc)" = "1" ]; then
             echo "::error::Deploy wallet underfunded ($BAL SOL). Set DEPLOY_KEYPAIR + PROGRAM_KEYPAIR repo secrets (funded devnet wallet) or faucet the deploy wallet above, then rerun."
             exit 1
           fi
