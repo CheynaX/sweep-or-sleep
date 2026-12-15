@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy:
-        description: "Deploy to devnet + run full-round E2E (needs repo secrets)"
+        description: "Deploy to devnet + run full-round E2E (CI generates devnet identities, no secrets)"
         type: boolean
         default: false
 
@@ -57,13 +57,54 @@ jobs:
       - name: Unit tests (host)
         run: cargo test -p sweep-or-sleep --lib
 
+      - name: Prepare deploy identities (devnet-only, generated in CI)
+        if: ${{ inputs.deploy }}
+        run: |
+          mkdir -p target/deploy
+          solana-keygen new --no-bip39-passphrase --silent --force -o target/deploy/sweep_or_sleep-keypair.json
+          solana-keygen new --no-bip39-passphrase --silent --force -o /tmp/deploy-wallet.json
+          solana-keygen new --no-bip39-passphrase --silent --force -o /tmp/sponsor.json
+          PROGRAM_ID=$(solana-keygen pubkey target/deploy/sweep_or_sleep-keypair.json)
+          SPONSOR_ID=$(solana-keygen pubkey /tmp/sponsor.json)
+          echo "PROGRAM_ID=$PROGRAM_ID" >> "$GITHUB_ENV"
+          echo "SPONSOR_ID=$SPONSOR_ID" >> "$GITHUB_ENV"
+          python3 - "$PROGRAM_ID" <<'PYEOF'
+          import json, re, sys
+          pid = sys.argv[1]
+          old = "HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e"
+          for f in ["programs/sweep-or-sleep/src/lib.rs","app/config.js","README.md","SUBMIT.md"]:
+              t = open(f).read().replace(old, pid)
+              open(f,"w").write(t)
+          sponsor = json.load(open("/tmp/sponsor.json"))
+          t = open("app/config.js").read()
+          t = re.sub(r"sponsorSecret: \[[^\]]*\]", "sponsorSecret: " + json.dumps(sponsor), t)
+          open("app/config.js","w").write(t)
+          print("program", pid)
+          PYEOF
+          solana config set --url https://api.devnet.solana.com --keypair /tmp/deploy-wallet.json
+          for i in 1 2 3 4 5 6; do
+            solana airdrop 2 --url https://api.devnet.solana.com && break || sleep 20
+          done
+          solana balance --url https://api.devnet.solana.com
+
+
       - name: Anchor build
         run: |
           mkdir -p target/deploy
-          if [ -n "${{ secrets.PROGRAM_KEYPAIR }}" ]; then
-            printf '%s' "${{ secrets.PROGRAM_KEYPAIR }}" > target/deploy/sweep_or_sleep-keypair.json
-          fi
-          anchor build
+          # Without the program keypair secret, anchor generates a random
+          # keypair and refuses the declare_id mismatch; --ignore-keys
+          # builds against the declared ID. Normalize the IDL address to
+          # the declared program ID either way.
+          anchor build --ignore-keys
+          python3 - <<'PYEOF'
+          import json
+          path = "target/idl/sweep_or_sleep.json"
+          idl = json.load(open(path))
+          import os
+          idl["address"] = os.environ.get("PROGRAM_ID", "HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e")
+          json.dump(idl, open(path, "w"), indent=2)
+          print("idl address", idl["address"], "instructions", len(idl.get("instructions", [])))
+          PYEOF
           ls -la target/deploy target/idl
 
       - name: Publish IDL into app/ (demo loads it at runtime)
@@ -80,26 +121,20 @@ jobs:
 
       - name: Deploy to devnet
         if: ${{ inputs.deploy }}
-        env:
-          DEPLOY_KEYPAIR: ${{ secrets.DEPLOY_KEYPAIR }}
         run: |
-          if [ -z "$DEPLOY_KEYPAIR" ]; then
-            echo "::error::DEPLOY_KEYPAIR secret not set"; exit 1
-          fi
-          printf '%s' "$DEPLOY_KEYPAIR" > /tmp/deploy-wallet.json
           solana config set --url https://api.devnet.solana.com --keypair /tmp/deploy-wallet.json
           solana balance
           anchor deploy --provider.cluster devnet --provider.wallet /tmp/deploy-wallet.json
-          solana program show HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e
+          solana program show "$PROGRAM_ID" --url https://api.devnet.solana.com
 
       - name: Fund demo sponsor (devnet, small)
         if: ${{ inputs.deploy }}
         run: |
           # Sponsor pubkey is public by design (see app/config.js).
-          solana transfer AVF6EMho6jNchg5imNq8SL5Ex1R51StjCnRjRqP2m1yU 0.5 \
+          solana transfer "$SPONSOR_ID" 0.5 \
             --keypair /tmp/deploy-wallet.json --url https://api.devnet.solana.com \
             --allow-unfunded-recipient || true
-          solana balance AVF6EMho6jNchg5imNq8SL5Ex1R51StjCnRjRqP2m1yU --url https://api.devnet.solana.com
+          solana balance "$SPONSOR_ID" --url https://api.devnet.solana.com
 
       - name: Full-round E2E on devnet + ER
         if: ${{ inputs.deploy }}
@@ -114,3 +149,13 @@ jobs:
         with:
           name: proof
           path: proof.json
+
+      - name: Commit proof + live IDs back
+        if: ${{ inputs.deploy }}
+        run: |
+          cp proof.json app/proof.json || true
+          git config user.name "BosBa0 CI"
+          git config user.email "actions@users.noreply.github.com"
+          git add app/config.js app/idl.json app/proof.json programs/sweep-or-sleep/src/lib.rs README.md SUBMIT.md proof.json || true
+          git commit -m "ci: devnet deploy proof $PROGRAM_ID [skip ci]" || echo "nothing to commit"
+          git push || true
