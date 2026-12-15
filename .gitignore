@@ -1,0 +1,7 @@
+target/
+node_modules/
+.anchor/
+*.log
+*keypair*.json
+.env
+proof.json

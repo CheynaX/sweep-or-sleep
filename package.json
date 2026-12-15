@@ -1,0 +1,1 @@
+{"dependencies":{"@coral-xyz/anchor":"0.32.1"},"name":"sweep-or-sleep","private":true,"scripts":{"e2e":"node scripts/e2e.mjs"},"type":"module","version":"0.1.0"}
