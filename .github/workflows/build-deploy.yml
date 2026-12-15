@@ -113,6 +113,15 @@ jobs:
             git push
           fi
 
+      - name: Publish program binary as release asset
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la target/deploy
+          gh release delete devnet-build --yes --cleanup-tag || true
+          gh release create devnet-build target/deploy/sweep_or_sleep.so target/idl/sweep_or_sleep.json --title "devnet build" --notes "Anchor build artifact for devnet deploy"
+
       - name: Deploy to devnet
         if: ${{ inputs.deploy }}
         run: |
