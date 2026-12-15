@@ -87,14 +87,20 @@ jobs:
           done
           solana balance --url https://api.devnet.solana.com
 
+
       - name: Anchor build
         run: |
           mkdir -p target/deploy
+          # Without the program keypair secret, anchor generates a random
+          # keypair and refuses the declare_id mismatch; --ignore-keys
+          # builds against the declared ID. Normalize the IDL address to
+          # the declared program ID either way.
           anchor build --ignore-keys
           python3 - <<'PYEOF'
-          import json, os
+          import json
           path = "target/idl/sweep_or_sleep.json"
           idl = json.load(open(path))
+          import os
           idl["address"] = os.environ.get("PROGRAM_ID", "HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e")
           json.dump(idl, open(path, "w"), indent=2)
           print("idl address", idl["address"], "instructions", len(idl.get("instructions", [])))
@@ -105,22 +111,13 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           cp target/idl/sweep_or_sleep.json app/idl.json
-          if ! git diff --quiet -- app/idl.json; then
-            git config user.name "BosBa0 CI"
-            git config user.email "actions@users.noreply.github.com"
-            git add app/idl.json
+          git config user.name "BosBa0 CI"
+          git config user.email "actions@users.noreply.github.com"
+          git add app/idl.json
+          if ! git diff --cached --quiet -- app/idl.json; then
             git commit -m "ci: publish generated IDL [skip ci]"
             git push
           fi
-
-      - name: Publish program binary as release asset
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          ls -la target/deploy
-          gh release delete devnet-build --yes --cleanup-tag || true
-          gh release create devnet-build target/deploy/sweep_or_sleep.so target/idl/sweep_or_sleep.json --title "devnet build" --notes "Anchor build artifact for devnet deploy"
 
       - name: Deploy to devnet
         if: ${{ inputs.deploy }}
@@ -133,6 +130,7 @@ jobs:
       - name: Fund demo sponsor (devnet, small)
         if: ${{ inputs.deploy }}
         run: |
+          # Sponsor pubkey is public by design (see app/config.js).
           solana transfer "$SPONSOR_ID" 0.5 \
             --keypair /tmp/deploy-wallet.json --url https://api.devnet.solana.com \
             --allow-unfunded-recipient || true
