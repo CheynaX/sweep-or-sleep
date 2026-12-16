@@ -1,5 +1,5 @@
 {
-  "address": "4CuoPajcvD2b6qkjaiE97DVGuLuQe4gpwAiEMitAH4A1",
+  "address": "HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e",
   "metadata": {
     "name": "sweep_or_sleep",
     "version": "0.1.0",
@@ -310,7 +310,7 @@
     {
       "name": "delegate_round",
       "docs": [
-        "Delegate the round PDA to the Asia ER validator."
+        "Delegate the round PDA to the EU ER validator."
       ],
       "discriminator": [
         4,
@@ -351,38 +351,38 @@
             "program": {
               "kind": "const",
               "value": [
-                47,
-                160,
-                38,
-                143,
-                31,
-                60,
-                251,
-                103,
-                95,
-                194,
-                179,
-                213,
-                2,
-                100,
-                244,
-                248,
-                58,
-                114,
-                34,
-                247,
-                104,
-                23,
-                215,
-                240,
-                178,
+                53,
+                75,
+                234,
+                149,
+                156,
+                205,
+                3,
                 11,
-                213,
-                42,
-                231,
-                241,
-                125,
-                166
+                94,
+                184,
+                15,
+                193,
+                18,
+                169,
+                140,
+                252,
+                120,
+                219,
+                11,
+                153,
+                145,
+                62,
+                215,
+                220,
+                246,
+                57,
+                98,
+                11,
+                222,
+                219,
+                221,
+                174
               ]
             }
           }
@@ -482,7 +482,7 @@
         },
         {
           "name": "owner_program",
-          "address": "4CuoPajcvD2b6qkjaiE97DVGuLuQe4gpwAiEMitAH4A1"
+          "address": "4b3kRuNKWXYTerutEifwEJMpmXxta8PrXjbZzcuFGE9K"
         },
         {
           "name": "delegation_program",
@@ -1141,7 +1141,7 @@
     {
       "code": 6003,
       "name": "WrongValidator",
-      "msg": "validator must be the devnet-as ER validator"
+      "msg": "validator must be the devnet-eu ER validator"
     },
     {
       "code": 6004,
