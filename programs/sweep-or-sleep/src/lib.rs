@@ -709,8 +709,8 @@ pub struct Round {
     pub tagged_ts: i64,
 }
 impl Round {
-    // 8 disc + 101 header + 8*89 slots + 1 bump + 1 voided + 8 tagged
-    pub const SPACE: usize = 8 + 101 + MAX_PLAYERS * 89 + 10;
+    // 8 disc + 109 header + 8*89 slots + 1 bump + 1 voided + 8 tagged
+    pub const SPACE: usize = 8 + 109 + MAX_PLAYERS * 89 + 10;
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Default)]
