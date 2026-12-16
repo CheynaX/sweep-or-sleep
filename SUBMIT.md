@@ -32,7 +32,7 @@ not promises. Built by BosBa0 for Play the Market.
 - Demo: [demo link]
 - Repo: https://github.com/CheynaX/sweep-or-sleep
 - Video: [video link]
-- Program (devnet): HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e
+- Program (devnet): 4b3kRuNKWXYTerutEifwEJMpmXxta8PrXjbZzcuFGE9K
 - Proof txs: delegate [link] · flip [link] · VRF callback [link] · commit [link]
 
 ## What's next (one line)

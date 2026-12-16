@@ -22,7 +22,7 @@ use ephemeral_rollups_sdk::vrf::instructions::{
 use ephemeral_rollups_sdk::vrf::types::SerializableAccountMeta;
 use ephemeral_rollups_sdk::vrf::{self};
 
-declare_id!("HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e");
+declare_id!("4b3kRuNKWXYTerutEifwEJMpmXxta8PrXjbZzcuFGE9K");
 
 /// ER validator for devnet-as. Rounds are pinned to this region so the
 /// client endpoint and the delegation target can never drift apart.

@@ -11,7 +11,7 @@ Built by **BosBa0** for Solana Blitz v11 — Play the Market (MagicBlock).
 > Sleep turns that moment into a 90-second PvP market on Solana.
 
 Demo: _link added at deploy_ · Video: _added before submit_ ·
-Program (devnet): `HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e`
+Program (devnet): `4b3kRuNKWXYTerutEifwEJMpmXxta8PrXjbZzcuFGE9K`
 
 ## Play in 10 seconds
 
