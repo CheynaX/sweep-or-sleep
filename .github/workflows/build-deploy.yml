@@ -36,9 +36,9 @@ jobs:
           key: cargo-${{ hashFiles('**/Cargo.lock', 'programs/**/Cargo.toml') }}
           restore-keys: cargo-
 
-      - name: Install Solana 3.1.9
+      - name: Install Solana 4.3.0
         run: |
-          sh -c "$(curl -sSfL https://release.anza.xyz/v3.1.9/install)"
+          sh -c "$(curl -sSfL https://release.anza.xyz/v4.3.0/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
 
       - name: Install Anchor 1.0.2 (prebuilt, fallback source)
@@ -125,7 +125,8 @@ jobs:
           # keypair and refuses the declare_id mismatch; --ignore-keys
           # builds against the declared ID. Normalize the IDL address to
           # the declared program ID either way.
-          anchor build --ignore-keys
+          anchor build --ignore-keys -- --arch v3
+          readelf -h target/deploy/sweep_or_sleep.so | grep -i flags || true
           python3 - <<'PYEOF'
           import json
           path = "target/idl/sweep_or_sleep.json"
