@@ -92,7 +92,7 @@ jobs:
           open("app/config.js","w").write(t)
           print("program", pid)
           PYEOF
-          solana config set --url https://api.devnet.solana.com --keypair /tmp/deploy-wallet.json
+          solana config set --url https://rpc.magicblock.app/devnet --keypair /tmp/deploy-wallet.json
           echo "deploy wallet: $(solana-keygen pubkey /tmp/deploy-wallet.json)"
           BAL=$(solana balance --url https://api.devnet.solana.com | awk '{print $1}')
           echo "balance before airdrop: $BAL SOL"
@@ -152,10 +152,15 @@ jobs:
       - name: Deploy to devnet
         if: ${{ inputs.deploy }}
         run: |
-          solana config set --url https://api.devnet.solana.com --keypair /tmp/deploy-wallet.json
-          solana balance
-          anchor deploy --provider.cluster devnet --provider.wallet /tmp/deploy-wallet.json
-          solana program show "$PROGRAM_ID" --url https://api.devnet.solana.com
+          solana config set --url https://rpc.magicblock.app/devnet --keypair /tmp/deploy-wallet.json
+          solana balance --url https://rpc.magicblock.app/devnet
+          solana-keygen new --no-bip39-passphrase --silent --force -o /tmp/buffer.json
+          for RPC in https://rpc.magicblock.app/devnet https://solana-devnet-rpc.publicnode.com https://api.devnet.solana.com; do
+            echo "deploy attempt via $RPC"
+            if solana program deploy target/deploy/sweep_or_sleep.so --program-id target/deploy/sweep_or_sleep-keypair.json --buffer /tmp/buffer.json --keypair /tmp/deploy-wallet.json --url "$RPC" --use-rpc --max-sign-attempts 10; then break; fi
+            sleep 15
+          done
+          solana program show "$PROGRAM_ID" --url https://rpc.magicblock.app/devnet
 
       - name: Fund demo sponsor (devnet, small)
         if: ${{ inputs.deploy }}
