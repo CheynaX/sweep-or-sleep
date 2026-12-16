@@ -1,0 +1,98 @@
+{
+  "steps": {
+    "initializeArena": {
+      "sig": "5NfNoGMuLswrq8DnRJBhxpDab8Rb3uWNSjz77qd2tBRhKSYLb2qsMckkKUNzUmD6Vt7BCykPsksVqG7AtwMjsVvc",
+      "cluster": "devnet"
+    },
+    "createRound": {
+      "sig": "3JH7pF1dnh4ZGxzkXxehvcoeJoGuvaE8royQRy4dqL8ZRjLnT75vPV3JRrhcYHogCaTznHVTCeCZY4KXqjzee8Sb",
+      "cluster": "devnet"
+    },
+    "delegateRound": {
+      "sig": "3WYn6nTS1LYik1q7RUPp8GQFJKxf2wdhw5uVFohYrfGPtPc2ByoqMZMFswyCGMhZ77Mo6V89WH2Lwq5TQh8ZLmt",
+      "cluster": "devnet"
+    },
+    "startRound+vrfRequest": {
+      "sig": "4izQZ1RBCDjrWKsSYYsS3NDfZFhmvDYnPqLGLDFuY6jrnsZ1JyyBwxZtpw7tV2dRHV5n8ML1q7J8LzyX9iB35Npu",
+      "cluster": "er"
+    },
+    "joinAndCall": {
+      "sig": "zrBNeD17ZkumZmPV9SxxbgHgafupWEYjjTgjQUZV3fYBGhENDdr5ENdUpDsVMmTXmD4sVVxknhFeWW2vsbwxtow",
+      "cluster": "er"
+    },
+    "flip": {
+      "sig": "446whDqU9CW4qRM24NwyTHKpR8wSpvxXQHBBYjZbevRciirWZm7vT4Xxy76GC5TRWsZoDL1j1Yr9s4QJ78wx7o45",
+      "cluster": "er"
+    },
+    "settle": {
+      "sig": "2X1ZqHEfHH3MdnnCeYReUByTgEgPVzt9mk36o1Gb2F19wuuy6QEyit9Y14g2h3PWbCc2QMcYwgr9jDbiBCvwbQhg",
+      "cluster": "er"
+    },
+    "commitAndUndelegate": {
+      "sig": "3sFVMj6S6rdvLxjxR6WdiinLugmbDwzL2FQzwYrHqJG11sT7r3TnrCcuZ54ShLyT1pZSVUmKmUfZPKizKjP8PbYZ",
+      "cluster": "er"
+    },
+    "finalizeRound": {
+      "sig": "67jAfXQwXmMfBZEU6TDj3Aboanacb2jQnJJRC3TMiAyv6kGSEqYZbzKeWmYxK48CqRScUJn44UmcEqeT3GFejPGc",
+      "cluster": "devnet"
+    }
+  },
+  "programId": "GU4GZCmoMHiEu61SwZX9muS8ooiASwU9eyR38tjAnBTW",
+  "payer": "HoeD5tGFwybZC6aiZCn3aF2t17x5FRbqtrVYDa2tES2E",
+  "roundId": 17974137,
+  "roundPda": "5SWmCvqm7DNn5a2eDUK43s6vBnUFhe1ChTDJn23setn",
+  "human": "ZRCL2aLa7Esb87i9VZVa6FzGAjZLL1VXxn4iBYE7Kh3",
+  "joinMs": 327,
+  "flipMs": 577,
+  "shock": {
+    "type": 1,
+    "magnitudeBps": "15",
+    "randomness": "d334b4df0042a7d943523699db2895ed33d4610dceca0eaf9ce036cd1c813055",
+    "lockedAfterSecs": 0
+  },
+  "vrfCallbackObserved": true,
+  "outcome": 3,
+  "voided": 0,
+  "finalPrice": "5519228557",
+  "scores": [
+    {
+      "authority": "CxeKLJRofna6h2GqCsjdVwc2D7EdDFX8uDy9KGw3Ey68",
+      "kind": 2,
+      "call": 1,
+      "flips": 0,
+      "score": "1600"
+    },
+    {
+      "authority": "D2ZcUbtpG5sKq7XLeB4YnpNnTGSptKCxTddoNeydzJQq",
+      "kind": 3,
+      "call": 1,
+      "flips": 1,
+      "score": "915"
+    },
+    {
+      "authority": "D6UucuMprPAYyCmr5UPU5h9YhRf2ZNtn23JTS32EjdjY",
+      "kind": 4,
+      "call": 1,
+      "flips": 0,
+      "score": "1600"
+    },
+    {
+      "authority": "ZRCL2aLa7Esb87i9VZVa6FzGAjZLL1VXxn4iBYE7Kh3",
+      "kind": 1,
+      "call": 2,
+      "flips": 1,
+      "score": "0"
+    }
+  ],
+  "leaderboard": {
+    "roundsFinalized": "1",
+    "entries": [
+      {
+        "authority": "ZRCL2aLa7Esb87i9VZVa6FzGAjZLL1VXxn4iBYE7Kh3",
+        "totalScore": "0",
+        "wins": 1,
+        "rounds": 1
+      }
+    ]
+  }
+}
