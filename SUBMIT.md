@@ -33,7 +33,7 @@ not promises. Built by BosBa0 for Play the Market.
 - Repo: https://github.com/CheynaX/sweep-or-sleep
 - Video: [video link]
 - Program (devnet): 4b3kRuNKWXYTerutEifwEJMpmXxta8PrXjbZzcuFGE9K
-- Proof txs: delegate [link] · flip [link] · VRF callback [link] · commit [link]
+- Proof txs: see `app/proof.json` in the repo (delegate · flip · VRF callback · commit signatures, CI-committed after a green E2E run); paste explorer links here before submitting
 
 ## What's next (one line)
 Season leagues, more assets, and mainnet rounds with real stakes once

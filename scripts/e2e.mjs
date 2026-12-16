@@ -3,6 +3,9 @@
 // undelegate -> finalize leaderboard. Prints every signature and
 // writes proof.json. This is the gate test for both MagicBlock
 // integrations; a green run is the evidence quoted in the README.
+// HARD GATE: if the VRF callback never locks the shock (round + grace
+// period), this script exits 1. A round without a VRF shock is not
+// proof of the VRF integration and must never report green.
 //
 // Usage: WALLET_PATH=path/to/devnet-wallet.json node scripts/e2e.mjs
 // Requires target/idl/sweep_or_sleep.json from `anchor build`.
@@ -17,6 +20,10 @@ const PRICE_FEED = new anchor.web3.PublicKey("ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9
 const VRF_QUEUE = new anchor.web3.PublicKey("5hBR571xnXppuCPveTrctfTU7tJLSN94nq7kv7FRK5Tc");
 const DELEGATION_PROGRAM = "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh";
 const CYCLE = 100;
+// Extra seconds after end_ts to wait for a slow VRF callback before
+// settling. Settle stays valid with a fresh feed; only a stale feed
+// past end+30 voids, and the feed updates sub-second in the ER.
+const VRF_GRACE_SECS = Number(process.env.VRF_GRACE_SECS || 180);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const proof = { steps: {} };
@@ -155,37 +162,66 @@ await sleep(3500);
 }
 
 // Crank bots + price, watch for the VRF callback, until the round ends.
+// Shock state is polled every 2s on its own fetch so a callback landing
+// between crank iterations is never missed (the old loop only checked
+// once per ~4s+ crank cycle and raced the end_ts break).
 let shockSeen = false;
-while (true) {
-  state = await er.program.account.round.fetch(round);
-  const now = Math.floor(Date.now() / 1000);
+let shockLockedAt = null;
+const roundStartedAt = Math.floor(Date.now() / 1000);
+function noteShock(state) {
   if (state.shockState === 2 && !shockSeen) {
     shockSeen = true;
+    shockLockedAt = Math.floor(Date.now() / 1000);
     proof.shock = {
       type: state.shockType,
       magnitudeBps: state.shockMagnitudeBps.toString(),
       randomness: Buffer.from(state.shockRandomness).toString("hex"),
+      lockedAfterSecs: shockLockedAt - roundStartedAt,
     };
     console.log("VRF shock locked:", proof.shock);
   }
+}
+let crankTick = 0;
+while (true) {
+  state = await er.program.account.round.fetch(round);
+  noteShock(state);
+  const now = Math.floor(Date.now() / 1000);
   if (now >= state.endTs.toNumber()) break;
-  for (const slot of [0, 1, 2]) {
+  if (crankTick % 2 === 0) {
+    for (const slot of [0, 1, 2]) {
+      try {
+        await er.program.methods
+          .botMove(new anchor.BN(roundId), slot)
+          .accountsPartial({ payer: payer.publicKey, round, priceFeed: PRICE_FEED })
+          .rpc();
+      } catch (e) { /* bot no-op races are fine */ }
+    }
     try {
       await er.program.methods
-        .botMove(new anchor.BN(roundId), slot)
+        .touchPrice(new anchor.BN(roundId))
         .accountsPartial({ payer: payer.publicKey, round, priceFeed: PRICE_FEED })
         .rpc();
-    } catch (e) { /* bot no-op races are fine */ }
+    } catch (e) { /* stale feed moments are fine */ }
   }
-  try {
-    await er.program.methods
-      .touchPrice(new anchor.BN(roundId))
-      .accountsPartial({ payer: payer.publicKey, round, priceFeed: PRICE_FEED })
-      .rpc();
-  } catch (e) { /* stale feed moments are fine */ }
-  await sleep(4000);
+  crankTick++;
+  await sleep(2000);
 }
-if (!shockSeen) console.warn("WARNING: VRF callback not observed before settle");
+
+// Grace period: a slow oracle must not turn into a false "no VRF"
+// result. Poll shock state until it locks or the grace expires.
+if (!shockSeen) {
+  const deadline = state.endTs.toNumber() + VRF_GRACE_SECS;
+  console.log(
+    `shock not locked at end_ts; waiting up to ${VRF_GRACE_SECS}s grace for VRF callback`
+  );
+  while (Math.floor(Date.now() / 1000) < deadline) {
+    await sleep(2000);
+    state = await er.program.account.round.fetch(round);
+    noteShock(state);
+    if (shockSeen) break;
+  }
+}
+proof.vrfCallbackObserved = shockSeen;
 
 {
   const sig = await er.program.methods
@@ -195,6 +231,8 @@ if (!shockSeen) console.warn("WARNING: VRF callback not observed before settle")
   record("settle", sig, "er");
 }
 state = await er.program.account.round.fetch(round);
+noteShock(state); // callback may have landed between last poll and settle
+proof.vrfCallbackObserved = shockSeen;
 proof.outcome = state.outcome;
 proof.voided = state.voided;
 proof.finalPrice = state.finalPrice.toString();
@@ -232,5 +270,38 @@ proof.leaderboard = {
     })),
 };
 console.log("leaderboard:", JSON.stringify(proof.leaderboard));
+// Locate the VRF callback transaction itself on the ER so the README
+// can link it: scan recent signatures touching the round PDA and match
+// the program log line emitted by callback_shock.
+if (shockSeen) {
+  try {
+    const sigs = await er.connection.getSignaturesForAddress(round, { limit: 50 });
+    for (const { signature } of sigs) {
+      const tx = await er.connection.getTransaction(signature, {
+        maxSupportedTransactionVersion: 0,
+      });
+      const logs = tx?.meta?.logMessages || [];
+      if (logs.some((l) => l.includes("VRF shock locked"))) {
+        proof.shockCallbackTx = signature;
+        record("vrfCallback", signature, "er");
+        break;
+      }
+    }
+    if (!proof.shockCallbackTx)
+      console.warn("shock locked on-chain but callback tx not found in last 50 round signatures");
+  } catch (e) {
+    console.warn("callback tx scan failed:", e.message);
+  }
+}
+
 writeFileSync("proof.json", JSON.stringify(proof, null, 2));
+if (!shockSeen) {
+  console.error(
+    `E2E FAILED — VRF callback never locked the shock (round ${roundId}, ` +
+    `waited round + ${VRF_GRACE_SECS}s grace). proof.json written with ` +
+    `vrfCallbackObserved=false. Check the ephemeral VRF queue oracle ` +
+    `for the Asia validator before rerunning.`
+  );
+  process.exit(1);
+}
 console.log("E2E GREEN — proof.json written");

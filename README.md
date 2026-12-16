@@ -72,10 +72,10 @@ labelled BOT, their strategy is computed on-chain in `bot_move`
 
 | Feature | Where | Proof |
 |---|---|---|
-| Ephemeral Rollup delegation | One Round PDA delegated to devnet-as; all round state (8 player slots) lives in the ER | delegate tx — _added after E2E_ |
-| Gasless flips | join/flip/bot/touch execute in the ER, signed locally by burner + sponsor, zero popups | flip tx + measured latency — _added after E2E_ |
-| VRF | Shock requested in `start_round` via `DEFAULT_EPHEMERAL_QUEUE`, locked in `callback_shock` (`#[vrf_callback]` scoped identity) | request + callback tx, randomness in UI — _added after E2E_ |
-| Commit / undelegate | Settled round committed back to devnet, ownership returns to the program | commit tx — _added after E2E_ |
+| Ephemeral Rollup delegation | One Round PDA delegated to devnet-as; all round state (8 player slots) lives in the ER | delegate tx in `app/proof.json` (CI-committed) + UI proof strip |
+| Gasless flips | join/flip/bot/touch execute in the ER, signed locally by burner + sponsor, zero popups | flip tx + measured latency in `app/proof.json` |
+| VRF | Shock requested in `start_round` via `DEFAULT_EPHEMERAL_QUEUE`, locked in `callback_shock` (`#[vrf_callback]` scoped identity) | request + callback tx in `app/proof.json`, randomness in UI; E2E hard-fails if the callback never locks |
+| Commit / undelegate | Settled round committed back to devnet, ownership returns to the program | commit tx in `app/proof.json` |
 | Oracle feed in ER | SOL/USD feed read on-chain for snapshot/extremes/settlement; chart reads the same account | feed `ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu` |
 
 Versions pinned on purpose: Anchor 1.0.2, Solana 3.1.9, Rust 1.89,
