@@ -181,7 +181,7 @@ jobs:
         if: ${{ inputs.deploy }}
         run: |
           npm install --no-audit --no-fund
-          WALLET_PATH=/tmp/deploy-wallet.json node scripts/e2e.mjs
+          PROGRAM_ID="$PROGRAM_ID" WALLET_PATH=/tmp/deploy-wallet.json node scripts/e2e.mjs
           cat proof.json
 
       - name: Upload proof
