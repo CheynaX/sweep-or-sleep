@@ -8,7 +8,7 @@
 // "already done" are treated as success and the machine moves on.
 
 import * as anchor from "https://esm.sh/@coral-xyz/anchor@0.32.1?bundle";
-import { CONFIG } from "./config.js";
+import { CONFIG } from "./config.js?v=20261216b";
 
 const { Connection, Keypair, PublicKey } = anchor.web3;
 
@@ -239,6 +239,7 @@ function sponsorWallet() {
 // ---------------------------------------------------------------- setup
 async function init() {
   window.__sosBooted = true;
+  window.__sosVersion = "20261216b";
   state.burner = loadBurner();
   state.sponsor = loadSponsor();
   state.programId = new PublicKey(CONFIG.programId);
@@ -457,7 +458,11 @@ async function driveLifecycle(snap) {
     } catch (err) {
       if (isAlreadyError(err)) return true; // someone else did it: move on
       state.lifecycleStep = name;
-      state.lifecycleError = String((err && err.message) || err).slice(0, 140);
+      const code = err && err.error && err.error.errorCode && err.error.errorCode.code;
+      const logs = err && err.logs ? " | " + err.logs.slice(-2).join(" ") : "";
+      state.lifecycleError = ((code ? code + ": " : "") + String((err && err.message) || err) + logs).slice(0, 220);
+      window.__sosLastError = { step: name, error: state.lifecycleError, at: new Date().toISOString() };
+      console.error("[sos] lifecycle step failed:", name, err);
       backoff(name, 3000); // auto-retry the same step, then next round
       return false;
     } finally {
