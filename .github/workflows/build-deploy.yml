@@ -146,7 +146,7 @@ jobs:
           git add app/idl.json
           if ! git diff --cached --quiet -- app/idl.json; then
             git commit -m "ci: publish generated IDL [skip ci]"
-            git push
+            git push || echo "idl publish push skipped (race with concurrent run); proof commit will publish idl"
           fi
 
       - name: Deploy to devnet
