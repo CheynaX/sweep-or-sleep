@@ -1,0 +1,76 @@
+# Top-up sponsor demo Sweep or Sleep TANPA redeploy.
+name: topup-sponsor
+on:
+  workflow_dispatch:
+    inputs:
+      amount_sol:
+        description: "SOL devnet to airdrop to demo sponsor (max 2 per request)"
+        required: true
+        default: "2"
+jobs:
+  topup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Airdrop devnet SOL to demo sponsor (retry, no redeploy)
+        env:
+          SPONSOR: G3V1wPAwgq4guFiUEenJcyST3qkJKV62FVBfCjsCoSSt
+          AMOUNT_SOL: ${{ inputs.amount_sol }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.request
+
+          SPONSOR = os.environ["SPONSOR"]
+          LAMPORTS = int(float(os.environ["AMOUNT_SOL"]) * 1_000_000_000)
+          RPCS = ["https://api.devnet.solana.com",
+                  "https://rpc.magicblock.app/devnet"]
+
+          def rpc(url, method, params):
+              req = urllib.request.Request(
+                  url,
+                  data=json.dumps({"jsonrpc": "2.0", "id": 1,
+                                   "method": method, "params": params}).encode(),
+                  headers={"Content-Type": "application/json"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.loads(r.read())
+
+          def balance():
+              for url in RPCS:
+                  try:
+                      return rpc(url, "getBalance", [SPONSOR])["result"]["value"]
+                  except Exception as e:
+                      print("balance via", url, "failed:", e)
+              return None
+
+          before = balance()
+          print(f"sponsor {SPONSOR} balance before: {before} lamports")
+
+          sig = None
+          for attempt in range(1, 13):
+              for url in RPCS:
+                  try:
+                      out = rpc(url, "requestAirdrop", [SPONSOR, LAMPORTS])
+                      if "result" in out:
+                          sig = out["result"]
+                          print(f"airdrop attempt {attempt} via {url}: {sig}")
+                          break
+                      print(f"attempt {attempt} via {url}: {out.get('error')}")
+                  except Exception as e:
+                      print(f"attempt {attempt} via {url} failed: {e}")
+              if sig:
+                  break
+              time.sleep(20)
+          if not sig:
+              raise SystemExit("airdrop rate-limited on all RPCs; rerun later")
+
+          for _ in range(30):
+              time.sleep(4)
+              now = balance()
+              print("balance now:", now)
+              if before is not None and now is not None and now > before:
+                  print(f"TOPUP OK: +{(now-before)/1e9:.4f} SOL, "
+                        f"total {now/1e9:.4f} SOL "
+                        f"(~{int(now/1e9/0.0068)} rounds runway)")
+                  break
+          else:
+              print("airdrop sent but balance not yet confirmed; check explorer")
+          PY
