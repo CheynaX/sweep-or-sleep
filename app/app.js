@@ -91,6 +91,8 @@ const state = {
   seasonEntries: null,
   seasonFetchedAt: 0,
   statusOverride: null, // transient status line (tx feedback)
+  lifecycleError: null, // last lifecycle step error (shown, never silent)
+  lifecycleStep: null,
 };
 
 function freshProof() {
@@ -371,9 +373,11 @@ async function pollRound() {
 function advanceFocus() {
   const bucket = bucketId();
   if (state.focusRoundId === null) state.focusRoundId = bucket;
+  const r = state.round;
+  const livePlayable = r && stateNum(r) === 1 && nowSec() <= toNum(r.endTs);
   const stale = bucket > state.focusRoundId + 1;
   const doneAndRolled = bucket > state.focusRoundId
-    && (state.finalizeDone || previewMode());
+    && (state.finalizeDone || previewMode() || !livePlayable);
   if (stale || doneAndRolled) {
     state.focusRoundId = bucket;
     state.round = null;
@@ -447,10 +451,14 @@ async function driveLifecycle(snap) {
     lifecycleInFlight = true;
     try {
       await fn();
+      state.lifecycleError = null;
+      state.lifecycleStep = null;
       return true;
     } catch (err) {
       if (isAlreadyError(err)) return true; // someone else did it: move on
-      backoff(name);
+      state.lifecycleStep = name;
+      state.lifecycleError = String((err && err.message) || err).slice(0, 140);
+      backoff(name, 3000); // auto-retry the same step, then next round
       return false;
     } finally {
       lifecycleInFlight = false;
@@ -499,7 +507,7 @@ async function driveLifecycle(snap) {
   if (snap.delegated && st === 0) {
     await step("start", async () => {
       await sendTx("start", state.programEr.methods
-        .startRound()
+        .startRound(new anchor.BN(roundId))
         .accountsPartial({
           payer, round, priceFeed,
           oracleQueue: new PublicKey(CONFIG.vrfQueue),
@@ -512,7 +520,7 @@ async function driveLifecycle(snap) {
   if (snap.delegated && st === 1 && r && nowSec() > toNum(r.endTs)) {
     await step("settle", async () => {
       await sendTx("settle", state.programEr.methods
-        .settle()
+        .settle(new anchor.BN(roundId))
         .accountsPartial({ payer, round, priceFeed }));
     });
     return;
@@ -520,7 +528,7 @@ async function driveLifecycle(snap) {
   if (snap.delegated && st !== null && st >= 2) {
     await step("commit", async () => {
       const { sig } = await sendTx("commit", state.programEr.methods
-        .commitAndUndelegateRound()
+        .commitAndUndelegateRound(new anchor.BN(roundId))
         .accountsPartial({ payer, round }));
       state.proof.commit = { done: true, sig, cluster: "er" };
     });
@@ -529,7 +537,7 @@ async function driveLifecycle(snap) {
   if (!snap.delegated && st === 2 && !state.finalizeDone) {
     const ok = await step("finalize", async () => {
       await sendTx("finalize", state.programBase.methods
-        .finalizeRound()
+        .finalizeRound(new anchor.BN(roundId))
         .accountsPartial({ payer, arena, round, leaderboard }));
     });
     if (ok) {
@@ -557,11 +565,11 @@ async function keeper() {
       const slot = BOT_SLOTS[state.botCursor % BOT_SLOTS.length];
       state.botCursor += 1;
       await sendTx("bot", state.programEr.methods
-        .botMove(slot)
+        .botMove(new anchor.BN(state.focusRoundId), slot)
         .accountsPartial({ payer, round, priceFeed }));
     } else {
       await sendTx("touch", state.programEr.methods
-        .touchPrice()
+        .touchPrice(new anchor.BN(state.focusRoundId))
         .accountsPartial({ payer, round, priceFeed }));
     }
   } catch {
@@ -588,8 +596,8 @@ async function makeCall(call) {
   renderCallStatus();
   try {
     const method = flipping
-      ? state.programEr.methods.flip(call)
-      : state.programEr.methods.joinAndCall(call);
+      ? state.programEr.methods.flip(new anchor.BN(state.focusRoundId), call)
+      : state.programEr.methods.joinAndCall(new anchor.BN(state.focusRoundId), call);
     const { sig, ms } = await sendTx(flipping ? "flip" : "join", method
       .accountsPartial({
         payer, player: state.burner.publicKey, round, priceFeed,
@@ -844,9 +852,23 @@ function renderCallStatus() {
     return;
   }
   const r = state.round;
-  if (!r) { els.callStatus.textContent = "Opening the round on-chain…"; return; }
+  const nextIn0 = Math.max(0, (state.focusRoundId + 1) * CYCLE_SECS - nowSec());
+  const errNote = state.lifecycleError
+    ? " Retrying " + (state.lifecycleStep || "setup") + " automatically (" + state.lifecycleError + ")."
+    : "";
+  if (!r) {
+    els.callStatus.textContent = "Opening the round on-chain… next round bucket in "
+      + nextIn0 + "s." + errNote;
+    return;
+  }
   const st = stateNum(r);
-  if (st === 0) { els.callStatus.textContent = "Round is being delegated to the rollup…"; return; }
+  if (st === 0) {
+    els.callStatus.textContent = (state.roundDelegated
+      ? "Round delegated — starting it on the rollup…"
+      : "Round is being delegated to the rollup…")
+      + " If this round cannot start, the next opens in " + nextIn0 + "s." + errNote;
+    return;
+  }
   if (st >= 2) {
     const nextIn = (state.focusRoundId + 1) * CYCLE_SECS - nowSec();
     els.callStatus.textContent = nextIn > 0
