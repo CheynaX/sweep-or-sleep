@@ -82,9 +82,10 @@ jobs:
           python3 - "$PROGRAM_ID" <<'PYEOF'
           import json, re, sys
           pid = sys.argv[1]
-          old = "HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e"
           for f in ["programs/sweep-or-sleep/src/lib.rs","app/config.js","README.md","SUBMIT.md"]:
-              t = open(f).read().replace(old, pid)
+              t = open(f).read()
+              t = re.sub(r'declare_id!\("[1-9A-HJ-NP-Za-km-z]{32,44}"\)', 'declare_id!("' + pid + '")', t)
+              t = re.sub(r'programId:\s*"[1-9A-HJ-NP-Za-km-z]{32,44}"', 'programId: "' + pid + '"', t)
               open(f,"w").write(t)
           sponsor = json.load(open("/tmp/sponsor.json"))
           t = open("app/config.js").read()
@@ -92,6 +93,8 @@ jobs:
           open("app/config.js","w").write(t)
           print("program", pid)
           PYEOF
+          grep -n 'declare_id' programs/sweep-or-sleep/src/lib.rs
+          grep -n 'programId' app/config.js
           solana config set --url https://rpc.magicblock.app/devnet --keypair /tmp/deploy-wallet.json
           echo "deploy wallet: $(solana-keygen pubkey /tmp/deploy-wallet.json)"
           BAL=$(solana balance --url https://api.devnet.solana.com | awk '{print $1}')
