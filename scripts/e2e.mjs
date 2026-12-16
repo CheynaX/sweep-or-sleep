@@ -8,7 +8,13 @@
 // proof of the VRF integration and must never report green.
 //
 // Usage: WALLET_PATH=path/to/devnet-wallet.json node scripts/e2e.mjs
-// Requires target/idl/sweep_or_sleep.json from `anchor build`.
+// IDL is loaded locally (target/idl/sweep_or_sleep.json from
+// `anchor build`, falling back to the committed app/idl.json) — never
+// fetched from chain. Each CI deploy generates a fresh program ID, so
+// the IDL's baked-in address goes stale and Anchor throws
+// DeclaredProgramIdMismatch (4100); the address is therefore always
+// overridden with the active program ID (env PROGRAM_ID, else
+// app/config.js programId).
 
 import * as anchor from "@coral-xyz/anchor";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -40,7 +46,34 @@ if (!walletPath || !existsSync(walletPath)) {
 const payer = anchor.web3.Keypair.fromSecretKey(
   Uint8Array.from(JSON.parse(readFileSync(walletPath, "utf8")))
 );
-const idl = JSON.parse(readFileSync("target/idl/sweep_or_sleep.json", "utf8"));
+const idlPath = existsSync("target/idl/sweep_or_sleep.json")
+  ? "target/idl/sweep_or_sleep.json"
+  : existsSync("app/idl.json")
+    ? "app/idl.json"
+    : null;
+if (!idlPath) {
+  console.error(
+    "No local IDL found (target/idl/sweep_or_sleep.json or app/idl.json). " +
+    "Run `anchor build` first; the IDL is never fetched from chain."
+  );
+  process.exit(1);
+}
+const idl = JSON.parse(readFileSync(idlPath, "utf8"));
+// Active program ID wins over the IDL's baked-in address: CI deploys a
+// fresh program keypair per run, so idl.address is routinely stale.
+let activeProgramId = process.env.PROGRAM_ID || null;
+if (!activeProgramId && existsSync("app/config.js")) {
+  const m = readFileSync("app/config.js", "utf8").match(
+    /programId:\s*"([1-9A-HJ-NP-Za-km-z]{32,44})"/
+  );
+  if (m) activeProgramId = m[1];
+}
+if (activeProgramId && activeProgramId !== idl.address) {
+  console.log(
+    `IDL ${idlPath} address ${idl.address} overridden with active program ${activeProgramId}`
+  );
+  idl.address = activeProgramId;
+}
 const programId = new anchor.web3.PublicKey(idl.address);
 proof.programId = programId.toBase58();
 proof.payer = payer.publicKey.toBase58();
