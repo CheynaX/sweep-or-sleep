@@ -17,7 +17,7 @@ use ephemeral_rollups_sdk::cpi::DelegateConfig;
 use ephemeral_rollups_sdk::ephem::MagicIntentBundleBuilder;
 use ephemeral_rollups_sdk::vrf::consts::program_identity_pubkey;
 use ephemeral_rollups_sdk::vrf::instructions::{
-    create_request_randomness_ix_const, RequestRandomnessParams,
+    create_request_high_priority_scoped_randomness_ix_const, RequestRandomnessParams,
 };
 use ephemeral_rollups_sdk::vrf::types::SerializableAccountMeta;
 use ephemeral_rollups_sdk::vrf::{self};
@@ -162,11 +162,21 @@ pub mod sweep_or_sleep {
         // Request the shock now; the callback lands as its own ER tx
         // long before the halfway reveal. Queue MUST be the ephemeral
         // queue — the base-layer queue never calls back inside an ER.
+        // Mirror the official roll-dice example exactly: caller_seed is
+        // the seed repeated over all 32 bytes, oracle_queue comes from
+        // the (constraint-pinned) account, and there are NO
+        // callback_args — the callback reads round_id from the round
+        // account itself. High-priority scoped request, like the
+        // official rewards-delegated-vrf example: regular-priority
+        // requests inside the ER were never fulfilled (runs #33/#35,
+        // Asia and EU, shock still pending after a 180s grace).
         let mut caller_seed = [0u8; 32];
-        caller_seed[..8].copy_from_slice(&round_id.to_le_bytes());
+        for chunk in caller_seed.chunks_exact_mut(8) {
+            chunk.copy_from_slice(&round_id.to_le_bytes());
+        }
         let params = RequestRandomnessParams {
             payer: ctx.accounts.payer.key(),
-            oracle_queue: vrf::consts::DEFAULT_EPHEMERAL_QUEUE,
+            oracle_queue: ctx.accounts.oracle_queue.key(),
             callback_program_id: ID,
             callback_discriminator: instruction::CallbackShock::DISCRIMINATOR.to_vec(),
             caller_seed,
@@ -175,10 +185,11 @@ pub mod sweep_or_sleep {
                 is_signer: false,
                 is_writable: true,
             }]),
-            callback_args: Some(round_id.to_le_bytes().to_vec()),
+            callback_args: None,
             ..Default::default()
         };
-        let ix = create_request_randomness_ix_const(params, PROGRAM_IDENTITY);
+        let ix =
+            create_request_high_priority_scoped_randomness_ix_const(params, PROGRAM_IDENTITY);
         ctx.accounts
             .invoke_signed_vrf(&ctx.accounts.payer.to_account_info(), &ix)?;
         msg!("round {} live, level {}, VRF shock requested", round_id, level_price);
@@ -312,14 +323,13 @@ pub mod sweep_or_sleep {
     /// VRF callback — only the VRF program can invoke this (the
     /// #[vrf_callback] macro checks the scoped identity signer; do not
     /// declare that field by hand or the check is skipped).
-    pub fn callback_shock(
-        ctx: Context<CallbackShock>,
-        randomness: [u8; 32],
-        round_id: u64,
-    ) -> Result<()> {
+    pub fn callback_shock(ctx: Context<CallbackShock>, randomness: [u8; 32]) -> Result<()> {
         let round = &mut ctx.accounts.round;
-        if round.round_id != round_id || round.shock_state != SHOCK_PENDING {
-            return Ok(()); // late/duplicate callback: safe no-op
+        // No callback_args: the round account is the correlation. A
+        // callback for a round that is not awaiting its shock (late,
+        // duplicate, or superseded) is a safe no-op.
+        if round.round_id == 0 || round.shock_state != SHOCK_PENDING {
+            return Ok(());
         }
         let shock_type = vrf::rnd::random_u8_with_range(&randomness, 0, 2);
         let magnitude = 5 + (randomness[1] % 21) as i64; // 5..=25 bps
@@ -335,7 +345,12 @@ pub mod sweep_or_sleep {
                 round.tagged_ts = now;
             }
         }
-        msg!("VRF shock locked: type {} magnitude {}bps", shock_type, signed);
+        msg!(
+            "VRF shock locked: round {} type {} magnitude {}bps",
+            round.round_id,
+            shock_type,
+            signed
+        );
         Ok(())
     }
 
