@@ -1,5 +1,5 @@
 {
-  "address": "HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e",
+  "address": "5f6hwgXPgK1ZJse58y2Bc5ga7iVqERkUtHu69MYTHWJt",
   "metadata": {
     "name": "sweep_or_sleep",
     "version": "0.1.0",
@@ -351,38 +351,38 @@
             "program": {
               "kind": "const",
               "value": [
-                249,
+                69,
                 49,
-                108,
-                175,
-                0,
-                51,
-                216,
-                89,
-                37,
-                108,
-                77,
-                159,
+                69,
+                40,
+                29,
                 26,
-                171,
-                44,
-                227,
-                171,
-                231,
-                153,
-                235,
-                78,
-                229,
-                91,
-                117,
-                111,
-                129,
-                65,
+                163,
+                106,
+                52,
+                13,
+                198,
+                70,
+                152,
+                242,
+                122,
+                179,
+                161,
+                245,
+                161,
                 208,
-                167,
-                9,
-                59,
-                93
+                139,
+                222,
+                103,
+                170,
+                68,
+                172,
+                28,
+                227,
+                249,
+                182,
+                187,
+                161
               ]
             }
           }
@@ -482,7 +482,7 @@
         },
         {
           "name": "owner_program",
-          "address": "HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e"
+          "address": "5f6hwgXPgK1ZJse58y2Bc5ga7iVqERkUtHu69MYTHWJt"
         },
         {
           "name": "delegation_program",
