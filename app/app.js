@@ -8,7 +8,7 @@
 // "already done" are treated as success and the machine moves on.
 
 import * as anchor from "https://esm.sh/@coral-xyz/anchor@0.32.1?bundle";
-import { CONFIG } from "./config.js?v=20261216b";
+import { CONFIG } from "./config.js?v=20261216c";
 
 const { Connection, Keypair, PublicKey } = anchor.web3;
 
@@ -93,6 +93,8 @@ const state = {
   statusOverride: null, // transient status line (tx feedback)
   lifecycleError: null, // last lifecycle step error (shown, never silent)
   lifecycleStep: null,
+  playArmed: false, // idle gate: no round is created until a visitor clicks
+  pendingCall: null, // first SWEEP/BREAKOUT click, auto-joined when live
 };
 
 function freshProof() {
@@ -239,7 +241,7 @@ function sponsorWallet() {
 // ---------------------------------------------------------------- setup
 async function init() {
   window.__sosBooted = true;
-  window.__sosVersion = "20261216b";
+  window.__sosVersion = "20261216c";
   state.burner = loadBurner();
   state.sponsor = loadSponsor();
   state.programId = new PublicKey(CONFIG.programId);
@@ -361,6 +363,12 @@ async function pollRound() {
     state.round = snap.data;
     syncFromRound();
     renderAll();
+    if (state.playArmed && state.pendingCall !== null && !state.joined
+      && !state.txPending && callWindowOpen()) {
+      const call = state.pendingCall;
+      state.pendingCall = null;
+      makeCall(call); // the click that opened the round joins it
+    }
     driveLifecycle(snap); // fire-and-forget; guarded internally
     maybeFetchSeason();
   } catch {
@@ -389,6 +397,8 @@ function advanceFocus() {
     state.joined = false;
     state.proof = freshProof();
     state.statusOverride = null;
+    state.playArmed = false; // next round needs a fresh click (sponsor rent)
+    state.pendingCall = null;
   }
 }
 
@@ -470,8 +480,11 @@ async function driveLifecycle(snap) {
     }
   };
 
-  // 1. Create + delegate on the base layer.
+  // 1. Create + delegate on the base layer. Creating locks sponsor rent
+  // forever, so it only happens after a visitor clicks to play; passive
+  // visitors and bots never burn a round.
   if (!snap.exists) {
+    if (!state.playArmed) return;
     const created = await step("create", async () => {
       await sendTx("create", state.programBase.methods
         .createRound(new anchor.BN(roundId))
@@ -556,7 +569,7 @@ async function driveLifecycle(snap) {
 // ------------------------------------------------------- keeper (bots + price touch)
 let keeperInFlight = false;
 async function keeper() {
-  if (keeperInFlight || previewMode() || state.erDown) return;
+  if (keeperInFlight || previewMode() || state.erDown || !state.playArmed) return;
   const r = state.round;
   if (!r || !state.roundDelegated || stateNum(r) !== 1) return;
   if (nowSec() > toNum(r.endTs)) return;
@@ -589,7 +602,19 @@ async function keeper() {
 async function makeCall(call) {
   if (previewMode() || state.txPending || state.erDown) return;
   const r = state.round;
-  if (!r || stateNum(r) !== 1 || nowSec() > toNum(r.endTs)) return;
+  const live = r && stateNum(r) === 1 && nowSec() <= toNum(r.endTs);
+  if (!state.playArmed) {
+    // First click = "Play the round": arm creation, remember the call,
+    // and join automatically the moment the round goes live.
+    state.playArmed = true;
+    if (!live) {
+      state.pendingCall = call;
+      renderAll();
+      pollRound();
+      return;
+    }
+  }
+  if (!live) return;
   if (state.joined && state.myCall === call) return;
   const { round } = pdas(state.focusRoundId);
   const payer = state.sponsor.publicKey;
@@ -618,6 +643,7 @@ async function makeCall(call) {
     }
     state.myCall = call;
     state.joined = true;
+    state.pendingCall = null;
     state.statusOverride = null;
   } catch (err) {
     state.statusOverride = isAlreadyError(err)
@@ -765,7 +791,7 @@ function roundPhase() {
   }
   const r = state.round;
   const id = state.focusRoundId;
-  if (!r) return { label: "Round #" + id + " · opening…", secs: null, live: false };
+  if (!r) return { label: "Round #" + id + (state.playArmed ? " · opening…" : " · ready when you are"), secs: null, live: false };
   const st = stateNum(r);
   if (st === 0) return { label: "Round #" + id + " · starting…", secs: null, live: false };
   if (st === 1) {
@@ -836,7 +862,10 @@ function callWindowOpen() {
 }
 
 function renderButtons() {
-  const open = callWindowOpen() && !state.txPending;
+  // Before arming, the call buttons ARE the Play button: one click opens
+  // the round on-chain and joins that side when it goes live.
+  const open = !previewMode() && !state.erDown && !state.txPending
+    && (!state.playArmed || callWindowOpen());
   els.btnSweep.disabled = !open;
   els.btnBreakout.disabled = !open;
   els.btnSweep.setAttribute("aria-pressed", String(state.myCall === CALL.SWEEP));
@@ -857,12 +886,16 @@ function renderCallStatus() {
     return;
   }
   const r = state.round;
+  if (!state.playArmed && !(r && stateNum(r) === 1 && nowSec() <= toNum(r.endTs))) {
+    els.callStatus.textContent = "Play the round: pick SWEEP or BREAKOUT — one click opens it on-chain and joins that side. Gasless, no wallet popup.";
+    return;
+  }
   const nextIn0 = Math.max(0, (state.focusRoundId + 1) * CYCLE_SECS - nowSec());
   const errNote = state.lifecycleError
     ? " Retrying " + (state.lifecycleStep || "setup") + " automatically (" + state.lifecycleError + ")."
     : "";
   if (!r) {
-    els.callStatus.textContent = "Opening the round on-chain… next round bucket in "
+    els.callStatus.textContent = "Opening your round on-chain… next round bucket in "
       + nextIn0 + "s." + errNote;
     return;
   }
