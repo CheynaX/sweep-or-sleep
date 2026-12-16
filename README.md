@@ -10,8 +10,8 @@ Built by **BosBa0** for Solana Blitz v11 — Play the Market (MagicBlock).
 > stops hunt, and snaps back — or it breaks through and runs. Sweep or
 > Sleep turns that moment into a 90-second PvP market on Solana.
 
-Demo: _link added at deploy_ · Video: _added before submit_ ·
-Program (devnet): `4b3kRuNKWXYTerutEifwEJMpmXxta8PrXjbZzcuFGE9K`
+Demo: https://cheynax.github.io/sweep-or-sleep/ · Video: _added before submit_ ·
+Program (devnet): [`GU4GZCmoMHiEu61SwZX9muS8ooiASwU9eyR38tjAnBTW`](https://explorer.solana.com/address/GU4GZCmoMHiEu61SwZX9muS8ooiASwU9eyR38tjAnBTW?cluster=devnet)
 
 ## Play in 10 seconds
 
@@ -72,16 +72,44 @@ labelled BOT, their strategy is computed on-chain in `bot_move`
 
 | Feature | Where | Proof |
 |---|---|---|
-| Ephemeral Rollup delegation | One Round PDA delegated to devnet-eu; all round state (8 player slots) lives in the ER | delegate tx in `app/proof.json` (CI-committed) + UI proof strip |
-| Gasless flips | join/flip/bot/touch execute in the ER, signed locally by burner + sponsor, zero popups | flip tx + measured latency in `app/proof.json` |
-| VRF | Shock requested in `start_round` via `DEFAULT_EPHEMERAL_QUEUE`, locked in `callback_shock` (`#[vrf_callback]` scoped identity) | request + callback tx in `app/proof.json`, randomness in UI; E2E hard-fails if the callback never locks |
-| Commit / undelegate | Settled round committed back to devnet, ownership returns to the program | commit tx in `app/proof.json` |
+| Ephemeral Rollup delegation | One Round PDA delegated to devnet-eu; all round state (8 player slots) lives in the ER | delegate tx in proof table below |
+| Gasless flips | join/flip/bot/touch execute in the ER, signed locally by burner + sponsor, zero popups | flip tx + latency in proof table below |
+| VRF | Shock requested in `start_round` via `DEFAULT_EPHEMERAL_QUEUE`, locked in `callback_shock` (`#[vrf_callback]` scoped identity) | shock randomness + callback observed in proof below; E2E hard-fails if it never locks |
+| Commit / undelegate | Settled round committed back to devnet, ownership returns to the program | commit tx in proof table below |
 | Oracle feed in ER | SOL/USD feed read on-chain for snapshot/extremes/settlement; chart reads the same account | feed `ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu` |
 
 Versions pinned on purpose: Anchor 1.0.2, Solana 3.1.9, Rust 1.89,
 `ephemeral-rollups-sdk =0.18.1` (features `anchor`, `vrf`) — the
 validator-1.1.1 line that matches the public devnet-eu endpoints.
 Unpinned resolves to 0.20.x (validator 2.0 only) and breaks.
+
+
+## Proof — one full round, on-chain (run #37, E2E green)
+
+Program [`GU4GZCmoMHiEu61SwZX9muS8ooiASwU9eyR38tjAnBTW`](https://explorer.solana.com/address/GU4GZCmoMHiEu61SwZX9muS8ooiASwU9eyR38tjAnBTW?cluster=devnet) ·
+round #17974137 · round PDA `5SWmCvqm7DNn5a2eDUK43s6vBnUFhe1ChTDJn23setn` ·
+machine-readable: [`app/proof.json`](app/proof.json)
+
+| Step | Tx | Signature |
+|---|---|---|
+| Delegate Round PDA → ER (devnet-eu) | [3WYn6nTS…](https://explorer.solana.com/tx/3WYn6nTS1LYik1q7RUPp8GQFJKxf2wdhw5uVFohYrfGPtPc2ByoqMZMFswyCGMhZ77Mo6V89WH2Lwq5TQh8ZLmt?cluster=devnet) | `3WYn6nTS1LYik1q7RUPp8GQFJKxf2wdhw5uVFohYrfGPtPc2ByoqMZMFswyCGMhZ77Mo6V89WH2Lwq5TQh8ZLmt` |
+| Start round + VRF shock request (ER) | `4izQZ1RB…` (ER) | `4izQZ1RBCDjrWKsSYYsS3NDfZFhmvDYnPqLGLDFuY6jrnsZ1JyyBwxZtpw7tV2dRHV5n8ML1q7J8LzyX9iB35Npu` |
+| Join + call (ER, gasless) | `zrBNeD17…` (ER) | `zrBNeD17ZkumZmPV9SxxbgHgafupWEYjjTgjQUZV3fYBGhENDdr5ENdUpDsVMmTXmD4sVVxknhFeWW2vsbwxtow` |
+| Flip position (ER, gasless) | `446whDqU…` (ER) | `446whDqU9CW4qRM24NwyTHKpR8wSpvxXQHBBYjZbevRciirWZm7vT4Xxy76GC5TRWsZoDL1j1Yr9s4QJ78wx7o45` |
+| Settle (ER, same oracle feed) | `2X1ZqHEf…` (ER) | `2X1ZqHEfHH3MdnnCeYReUByTgEgPVzt9mk36o1Gb2F19wuuy6QEyit9Y14g2h3PWbCc2QMcYwgr9jDbiBCvwbQhg` |
+| Commit + undelegate → devnet | `3sFVMj6S…` (ER) | `3sFVMj6S6rdvLxjxR6WdiinLugmbDwzL2FQzwYrHqJG11sT7r3TnrCcuZ54ShLyT1pZSVUmKmUfZPKizKjP8PbYZ` |
+| Finalize + leaderboard (devnet) | [67jAfXQw…](https://explorer.solana.com/tx/67jAfXQwXmMfBZEU6TDj3Aboanacb2jQnJJRC3TMiAyv6kGSEqYZbzKeWmYxK48CqRScUJn44UmcEqeT3GFejPGc?cluster=devnet) | `67jAfXQwXmMfBZEU6TDj3Aboanacb2jQnJJRC3TMiAyv6kGSEqYZbzKeWmYxK48CqRScUJn44UmcEqeT3GFejPGc` |
+
+**VRF shock locked by callback** (`vrfCallbackObserved: true`):
+type 1, magnitude 15 bps,
+randomness `d334b4df0042a7d943523699db2895ed33d4610dceca0eaf9ce036cd1c813055` — requested in `start_round`
+from the ephemeral VRF queue, locked on-chain in `callback_shock`.
+Join latency 327 ms, flip latency 577 ms (measured in E2E).
+Outcome 3, final price 5519228557 (oracle feed units),
+leaderboard rounds finalized: 1.
+ER signatures execute on the devnet-eu Ephemeral Rollup; devnet
+signatures link to Solana Explorer. The E2E gate hard-fails if the
+VRF callback never locks — this round passed it.
 
 ## Architecture
 
