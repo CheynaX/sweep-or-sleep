@@ -125,7 +125,12 @@ jobs:
           # keypair and refuses the declare_id mismatch; --ignore-keys
           # builds against the declared ID. Normalize the IDL address to
           # the declared program ID either way.
-          anchor build --ignore-keys -- --arch v3
+          anchor build --ignore-keys
+          solana --version
+          which cargo-build-sbf
+          cargo-build-sbf --version
+          cargo build-sbf --arch v3 --manifest-path programs/sweep-or-sleep/Cargo.toml
+          ls -la target/deploy
           readelf -h target/deploy/sweep_or_sleep.so | grep -i flags || true
           python3 - <<'PYEOF'
           import json
