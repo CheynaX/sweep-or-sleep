@@ -1,5 +1,5 @@
 {
-  "address": "33FwXd8ccntQBTZR8aPMgUBFF2jCxrQTfvvQwrTsfHDL",
+  "address": "HmkEECS1bPo4zmSZKK1jFLq27KntCwRk54Hd9EKCFs9e",
   "metadata": {
     "name": "sweep_or_sleep",
     "version": "0.1.0",
@@ -104,10 +104,6 @@
               32
             ]
           }
-        },
-        {
-          "name": "round_id",
-          "type": "u64"
         }
       ]
     },
@@ -351,38 +347,38 @@
             "program": {
               "kind": "const",
               "value": [
-                30,
+                53,
                 75,
-                109,
-                167,
-                148,
-                118,
-                183,
-                91,
-                13,
-                118,
-                73,
-                248,
-                79,
+                234,
+                149,
+                156,
+                205,
+                3,
+                11,
+                94,
+                184,
                 15,
-                157,
-                50,
-                237,
-                0,
-                238,
-                139,
-                45,
-                28,
-                179,
-                89,
-                43,
-                91,
-                188,
-                44,
-                122,
-                170,
+                193,
+                18,
+                169,
+                140,
+                252,
+                120,
+                219,
+                11,
+                153,
+                145,
+                62,
+                215,
                 220,
-                155
+                246,
+                57,
+                98,
+                11,
+                222,
+                219,
+                221,
+                174
               ]
             }
           }
@@ -482,7 +478,7 @@
         },
         {
           "name": "owner_program",
-          "address": "33FwXd8ccntQBTZR8aPMgUBFF2jCxrQTfvvQwrTsfHDL"
+          "address": "4b3kRuNKWXYTerutEifwEJMpmXxta8PrXjbZzcuFGE9K"
         },
         {
           "name": "delegation_program",
