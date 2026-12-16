@@ -31,7 +31,7 @@ visitor's browser creates, delegates and starts the round; anyone can
 crank bots, price touches, settlement and finalization.
 
 ```
-create_round (base) -> delegate_round -> ER (devnet-as)
+create_round (base) -> delegate_round -> ER (devnet-eu)
   -> start_round: oracle snapshot, level = start + 15bps,
      3 bots seated, VRF shock requested
   -> join / flip / bot_move / touch_price   (gasless, in ER)
@@ -72,7 +72,7 @@ labelled BOT, their strategy is computed on-chain in `bot_move`
 
 | Feature | Where | Proof |
 |---|---|---|
-| Ephemeral Rollup delegation | One Round PDA delegated to devnet-as; all round state (8 player slots) lives in the ER | delegate tx in `app/proof.json` (CI-committed) + UI proof strip |
+| Ephemeral Rollup delegation | One Round PDA delegated to devnet-eu; all round state (8 player slots) lives in the ER | delegate tx in `app/proof.json` (CI-committed) + UI proof strip |
 | Gasless flips | join/flip/bot/touch execute in the ER, signed locally by burner + sponsor, zero popups | flip tx + measured latency in `app/proof.json` |
 | VRF | Shock requested in `start_round` via `DEFAULT_EPHEMERAL_QUEUE`, locked in `callback_shock` (`#[vrf_callback]` scoped identity) | request + callback tx in `app/proof.json`, randomness in UI; E2E hard-fails if the callback never locks |
 | Commit / undelegate | Settled round committed back to devnet, ownership returns to the program | commit tx in `app/proof.json` |
@@ -80,7 +80,7 @@ labelled BOT, their strategy is computed on-chain in `bot_move`
 
 Versions pinned on purpose: Anchor 1.0.2, Solana 3.1.9, Rust 1.89,
 `ephemeral-rollups-sdk =0.18.1` (features `anchor`, `vrf`) — the
-validator-1.1.1 line that matches the public devnet-as/eu endpoints.
+validator-1.1.1 line that matches the public devnet-eu endpoints.
 Unpinned resolves to 0.20.x (validator 2.0 only) and breaks.
 
 ## Architecture
@@ -89,7 +89,7 @@ Unpinned resolves to 0.20.x (validator 2.0 only) and breaks.
   `Round` PDA per bucket (fixed `[PlayerSlot; 8]`, no Vec/String in
   the delegated account), `Leaderboard` PDA on the base layer.
 - `app/` — static demo (vanilla JS + Anchor via CDN, IDL loaded at
-  runtime). Two connections: devnet base + devnet-as ER; reads the
+  runtime). Two connections: devnet base + devnet-eu ER; reads the
   round from whichever layer currently owns it.
 - `scripts/e2e.mjs` — full-round devnet gate test; prints every
   signature and writes `proof.json`.

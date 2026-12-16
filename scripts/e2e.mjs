@@ -20,8 +20,8 @@ import * as anchor from "@coral-xyz/anchor";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
 const BASE_RPC = process.env.BASE_RPC || "https://api.devnet.solana.com";
-const ER_RPC = process.env.ER_RPC || "https://devnet-as.magicblock.app";
-const VALIDATOR = new anchor.web3.PublicKey("MAS1Dt9qreoRMQ14YQuhg8UTZMMzDdKhmkZMECCzk57");
+const ER_RPC = process.env.ER_RPC || "https://devnet-eu.magicblock.app";
+const VALIDATOR = new anchor.web3.PublicKey("MEUGGrYPxKk17hCr7wpT6s8dtNokZj5U2L57vjYMS8e");
 const PRICE_FEED = new anchor.web3.PublicKey("ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu");
 const VRF_QUEUE = new anchor.web3.PublicKey("5hBR571xnXppuCPveTrctfTU7tJLSN94nq7kv7FRK5Tc");
 const DELEGATION_PROGRAM = "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh";
@@ -333,7 +333,7 @@ if (!shockSeen) {
     `E2E FAILED — VRF callback never locked the shock (round ${roundId}, ` +
     `waited round + ${VRF_GRACE_SECS}s grace). proof.json written with ` +
     `vrfCallbackObserved=false. Check the ephemeral VRF queue oracle ` +
-    `for the Asia validator before rerunning.`
+    `for the EU validator before rerunning.`
   );
   process.exit(1);
 }

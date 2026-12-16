@@ -24,9 +24,9 @@ use ephemeral_rollups_sdk::vrf::{self};
 
 declare_id!("4b3kRuNKWXYTerutEifwEJMpmXxta8PrXjbZzcuFGE9K");
 
-/// ER validator for devnet-as. Rounds are pinned to this region so the
+/// ER validator for devnet-eu. Rounds are pinned to this region so the
 /// client endpoint and the delegation target can never drift apart.
-pub const ASIA_VALIDATOR: Pubkey = pubkey!("MAS1Dt9qreoRMQ14YQuhg8UTZMMzDdKhmkZMECCzk57");
+pub const EU_VALIDATOR: Pubkey = pubkey!("MEUGGrYPxKk17hCr7wpT6s8dtNokZj5U2L57vjYMS8e");
 /// MagicBlock pricing oracle program (owner of the feed accounts).
 pub const PRICE_ORACLE_PROGRAM_ID: Pubkey = pubkey!("PriCems5tHihc6UDXDjzjeawomAwBduWMGAi8ZUjppd");
 /// SOL/USD feed (Pyth Lazer id "6"), exponent -8.
@@ -113,19 +113,19 @@ pub mod sweep_or_sleep {
         Ok(())
     }
 
-    /// Delegate the round PDA to the Asia ER validator.
+    /// Delegate the round PDA to the EU ER validator.
     pub fn delegate_round(ctx: Context<DelegateRound>, round_id: u64) -> Result<()> {
         let validator = ctx
             .remaining_accounts
             .first()
             .map(|acc| acc.key())
-            .unwrap_or(ASIA_VALIDATOR);
-        require_keys_eq!(validator, ASIA_VALIDATOR, SosError::WrongValidator);
+            .unwrap_or(EU_VALIDATOR);
+        require_keys_eq!(validator, EU_VALIDATOR, SosError::WrongValidator);
         ctx.accounts.delegate_round(
             &ctx.accounts.payer,
             &[b"round", &round_id.to_le_bytes()],
             DelegateConfig {
-                validator: Some(ASIA_VALIDATOR),
+                validator: Some(EU_VALIDATOR),
                 ..Default::default()
             },
         )?;
@@ -854,7 +854,7 @@ pub enum SosError {
     RoundMismatch,
     #[msg("wrong round state for this instruction")]
     WrongState,
-    #[msg("validator must be the devnet-as ER validator")]
+    #[msg("validator must be the devnet-eu ER validator")]
     WrongValidator,
     #[msg("call must be 1 (SWEEP) or 2 (BREAKOUT)")]
     BadCall,
