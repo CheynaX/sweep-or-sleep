@@ -10,15 +10,19 @@ Built by **BosBa0** for Solana Blitz v11 — Play the Market (MagicBlock).
 > stops hunt, and snaps back — or it breaks through and runs. Sweep or
 > Sleep turns that moment into a 90-second PvP market on Solana.
 
-Demo: https://cheynax.github.io/sweep-or-sleep/ · Video: _added before submit_ ·
+Demo: https://cheynax.github.io/sweep-or-sleep/ · Video: https://cheynax.github.io/sweep-or-sleep/video.html ·
 Program (devnet): [`GU4GZCmoMHiEu61SwZX9muS8ooiASwU9eyR38tjAnBTW`](https://explorer.solana.com/address/GU4GZCmoMHiEu61SwZX9muS8ooiASwU9eyR38tjAnBTW?cluster=devnet)
 
 ## Play in 10 seconds
 
-1. Open the demo. A round is already running.
-2. Click **SWEEP** (it reverses) or **BREAKOUT** (it runs).
-3. Flip anytime — flips are gasless. Survive the VRF shock.
-4. Sharpest timing wins the round.
+1. Open the demo — the SOL/USD chart is live, no login, no wallet.
+2. Click **SWEEP** (price pokes through the level and snaps back) or
+   **BREAKOUT** (price breaks through and keeps going). That one click
+   opens the round on-chain (create + delegate + start) and joins your
+   side; if a round is already live, it joins that round directly.
+3. Flip anytime — flips are gasless on the Ephemeral Rollup. Survive
+   the VRF shock.
+4. Sharpest timing wins the round; settlement commits back to devnet.
 
 No login, no faucet, no wallet popups. A burner keypair is generated
 in your browser; a labelled devnet sponsor pays base-layer fees.
@@ -105,7 +109,8 @@ type 1, magnitude 15 bps,
 randomness `d334b4df0042a7d943523699db2895ed33d4610dceca0eaf9ce036cd1c813055` — requested in `start_round`
 from the ephemeral VRF queue, locked on-chain in `callback_shock`.
 Join latency 327 ms, flip latency 577 ms (measured in E2E).
-Outcome 3, final price 5519228557 (oracle feed units),
+Outcome 3 (SLEEP / NoTouch — the level was never tagged that round),
+final price 5519228557 (oracle feed units),
 leaderboard rounds finalized: 1.
 ER signatures execute on the devnet-eu Ephemeral Rollup; devnet
 signatures link to Solana Explorer. The E2E gate hard-fails if the
@@ -124,8 +129,9 @@ VRF callback never locks — this round passed it.
 - Trust boundaries: settlement price comes only from the pinned
   oracle feed account (key + owner checked, freshness enforced,
   manual PriceUpdateV2-shaped decode). The demo sponsor key in
-  `app/config.js` is a devnet-only fee payer with a small balance —
-  never a prize/main wallet. Points, not money; no custody, no SPL.
+  `app/config.js` is a devnet-only, public-by-design, disposable fee
+  payer (anyone can read it; it is refilled for judging and must never
+  hold mainnet funds) — never a prize/main wallet. Points, not money; no custody, no SPL.
 
 ## Run it yourself
 

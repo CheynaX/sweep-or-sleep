@@ -287,3 +287,10 @@ footer { color: var(--muted); text-align: center; margin-top: 28px; font-size: 1
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Short laptop viewports: keep the call buttons above the fold. */
+@media (max-height: 760px) {
+  #chart { height: 185px; }
+  .price { font-size: 32px; }
+  .explain { margin: 8px 0; }
+}

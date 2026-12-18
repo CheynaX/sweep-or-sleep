@@ -95,6 +95,8 @@ const state = {
   lifecycleStep: null,
   playArmed: false, // idle gate: no round is created until a visitor clicks
   pendingCall: null, // first SWEEP/BREAKOUT click, auto-joined when live
+  lastResult: null, // settled round proof/score kept visible after reset
+  justClosedAt: 0,
 };
 
 function freshProof() {
@@ -385,9 +387,14 @@ function advanceFocus() {
   const r = state.round;
   const livePlayable = r && stateNum(r) === 1 && nowSec() <= toNum(r.endTs);
   const stale = bucket > state.focusRoundId + 1;
+  const settlingMine = r && state.joined && stateNum(r) >= 1 && !state.finalizeDone;
   const doneAndRolled = bucket > state.focusRoundId
-    && (state.finalizeDone || previewMode() || !livePlayable);
+    && (state.finalizeDone || previewMode() || (!livePlayable && !settlingMine));
   if (stale || doneAndRolled) {
+    if (state.joined) state.justClosedAt = Date.now();
+    if (state.lastResult && state.lastResult.roundId === state.focusRoundId) {
+      state.lastResult.proof = state.proof; // keep commit sig after reset
+    }
     state.focusRoundId = bucket;
     state.round = null;
     state.roundExists = false;
@@ -609,6 +616,10 @@ async function makeCall(call) {
     state.playArmed = true;
     if (!live) {
       state.pendingCall = call;
+      if (Date.now() - state.justClosedAt < 20000) {
+        state.statusOverride = "That round just closed — this click queues you for the next round on "
+          + (call === CALL.SWEEP ? "SWEEP" : "BREAKOUT") + ".";
+      }
       renderAll();
       pollRound();
       return;
@@ -845,13 +856,13 @@ function renderPrice() {
   renderFeedState();
   const r = state.round;
   const level = r ? priceOf(r.levelPrice) : 0;
-  els.levelPrice.textContent = level > 0 ? fmtPrice(level) : "—";
+  els.levelPrice.textContent = level > 0 ? fmtPrice(level) : "+15 bps";
   if (level > 0 && state.price) {
     const pct = ((state.price - level) / level) * 100;
     els.distance.textContent = (pct >= 0 ? "+" : "") + pct.toFixed(3)
       + "% from level";
   } else {
-    els.distance.textContent = previewMode() ? "set at deploy" : "";
+    els.distance.textContent = previewMode() ? "set at deploy" : "level locks 0.15% above the start price when the round opens";
   }
 }
 
@@ -895,8 +906,8 @@ function renderCallStatus() {
     ? " Retrying " + (state.lifecycleStep || "setup") + " automatically (" + state.lifecycleError + ")."
     : "";
   if (!r) {
-    els.callStatus.textContent = "Opening your round on-chain… next round bucket in "
-      + nextIn0 + "s." + errNote;
+    els.callStatus.textContent = "Opening your round on-chain (create + delegate + start)…"
+      + errNote;
     return;
   }
   const st = stateNum(r);
@@ -1020,7 +1031,10 @@ function proofRow(label, item, detail) {
 }
 
 function renderProof() {
-  const p = state.proof;
+  const cur = state.proof;
+  const curTouched = cur.delegate.done || cur.join.done || cur.flip.done || cur.vrf.done || cur.commit.done;
+  const last = !curTouched && state.lastResult ? state.lastResult : null;
+  const p = last ? last.proof : cur;
   const vrfDetail = p.vrf.phase === "pending" ? "pending"
     : p.vrf.phase === "locked" ? "locked" : "armed at start";
   const flipLabel = p.flip.count > 0 ? "Flip #" + p.flip.count : "Flip";
@@ -1036,6 +1050,8 @@ function renderProof() {
         + CONFIG.programId + '?cluster=devnet" target="_blank" rel="noopener">explorer</a>')
     + "</li>";
   els.proofList.innerHTML = [
+    ...(last ? ['<li class="pending"><span class="mark"><span class="wait">…</span></span>'
+      + '<span class="what">Last round #' + last.roundId + ' proof (kept after reset)</span></li>'] : []),
     proofRow("Delegate round to ER", p.delegate, "base layer"),
     proofRow("Join (gasless)", p.join, "rollup"),
     proofRow(flipLabel, p.flip, flipDetail),
@@ -1048,6 +1064,16 @@ function renderProof() {
 function renderResult() {
   const r = state.round;
   if (!r || stateNum(r) < 2) {
+    const last = state.lastResult;
+    if (last && last.roundId !== state.focusRoundId) {
+      els.resultHeadline.textContent = last.headline;
+      els.resultMeta.textContent = "Round #" + last.roundId + " · " + last.meta;
+      els.traderName.textContent = last.traderName;
+      els.traderLine.textContent = last.traderLine;
+      els.traderCard.hidden = false;
+      els.result.hidden = false;
+      return;
+    }
     els.result.hidden = true;
     return;
   }
@@ -1070,6 +1096,11 @@ function renderResult() {
   if (nextIn > 0) parts.push("next round in " + nextIn + "s");
   els.resultMeta.textContent = parts.join(" · ");
   const card = traderCard(me);
+  state.lastResult = {
+    roundId: state.focusRoundId, headline,
+    meta: parts.filter((x) => !x.startsWith("next round")).join(" · "),
+    traderName: card.name, traderLine: card.line, proof: state.proof,
+  };
   els.traderName.textContent = card.name;
   els.traderLine.textContent = card.line;
   els.traderCard.hidden = false;

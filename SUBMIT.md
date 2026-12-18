@@ -24,13 +24,14 @@ chosen by MagicBlock VRF (level shift, fakeout window, or double
 timing) rewrites the round; nobody, including us, can pick it. Three
 labelled bots keep every round alive, scores reward early conviction
 over late panic, and the leaderboard commits to Solana devnet. Every
-delegate, flip, VRF callback, and commit is linked in the UI. Proof,
+delegate, join, flip, and commit step is linked in the UI proof strip,
+and the VRF shock randomness is shown on-chain in the round account. Proof,
 not promises. Built by BosBa0 for Play the Market.
 
 ## Links
 - Demo: https://cheynax.github.io/sweep-or-sleep/
 - Repo: https://github.com/CheynaX/sweep-or-sleep
-- Video: [video link]
+- Video: https://cheynax.github.io/sweep-or-sleep/video.html
 - Program (devnet): https://explorer.solana.com/address/GU4GZCmoMHiEu61SwZX9muS8ooiASwU9eyR38tjAnBTW?cluster=devnet
 - Proof txs (round #17974137, full signatures in app/proof.json):
   - Delegate Round PDA → ER (devnet-eu): [3WYn6nTS…](https://explorer.solana.com/tx/3WYn6nTS1LYik1q7RUPp8GQFJKxf2wdhw5uVFohYrfGPtPc2ByoqMZMFswyCGMhZ77Mo6V89WH2Lwq5TQh8ZLmt?cluster=devnet) `3WYn6nTS1LYik1q7RUPp8GQFJKxf2wdhw5uVFohYrfGPtPc2ByoqMZMFswyCGMhZ77Mo6V89WH2Lwq5TQh8ZLmt`
